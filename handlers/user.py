@@ -30,16 +30,18 @@ async def send_movie_part(call: CallbackQuery, bot: Bot):
         return
 
     try:
+        # Kanaldagi xabarni foydalanuvchiga forward qilish
         await bot.forward_message(
             chat_id=call.from_user.id,
             from_chat_id=part['channel_id'],
             message_id=part['message_id']
         )
-    except Exception:
-        await call.answer("⚠️ Kanalda fayl o'chirilgan bo'lishi mumkin.", show_alert=True)
+    except Exception as e:
+        print(f"Error forwarding: {e}")
+        await call.answer("⚠️ Kanalda fayl o'chirilgan yoki bot kanalda admin emas.", show_alert=True)
 
 @router.message()
-async def search_movie(message: Message):
+async def search_movie(message: Message, bot: Bot): # bot obyektini qo'shdik
     code = message.text.strip()
     movie = await db.get_movie_by_code(code)
     
@@ -53,16 +55,21 @@ async def search_movie(message: Message):
         await message.answer("⚠️ Kino bor, lekin fayllar yuklanmagan.")
         return
 
+    # AGAR KINO 1 QISMLI BO'LSA
     if len(parts) == 1:
         try:
-            await message.forward(
+            # TO'G'RILANGAN JOYI: bot.forward_message ishlatilishi shart
+            await bot.forward_message(
                 chat_id=message.chat.id,
                 from_chat_id=parts[0]['channel_id'],
                 message_id=parts[0]['message_id']
             )
-            await message.answer(f"🎬 {movie['title']}")
-        except Exception:
-            await message.answer("⚠️ Xatolik: Faylni forward qilib bo'lmadi.")
+            await message.answer(f"🎬 <b>{movie['title']}</b>", parse_mode="HTML")
+        except Exception as e:
+            print(f"Forward error: {e}")
+            await message.answer("⚠️ Xatolik: Faylni yuborib bo'lmadi. Bot kanalda admin ekanligini tekshiring.")
+    
+    # AGAR KINO KO'P QISMLI BO'LSA
     else:
         await message.answer(
             f"🎬 <b>{movie['title']}</b>\n\nQismlarni tanlang:",
